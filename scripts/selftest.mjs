@@ -32,7 +32,8 @@ const tag = await (await fetch(`${base}/api/news?tag=${encodeURIComponent('大�
 check('tag=大模型 全部带该标签', tag.items.every((x) => x.tags.includes('大模型')), `hits=${tag.items.length}`);
 
 const src = await (await fetch(`${base}/api/news?source=huggingface&limit=20`)).json();
-check('source=huggingface 全部来自该源', src.items.length > 0 && src.items.every((x) => x.source === 'huggingface'), `hits=${src.items.length}`);
+check('source 过滤只返回该源', src.items.every((x) => x.source === 'huggingface'), `hits=${src.items.length}`);
+check('huggingface 源抓取成功且有数据', meta.sources.some((s) => s.id === 'huggingface' && s.status === 'ok' && (s.count || s.cached || 0) > 0), JSON.stringify(meta.sources.find((s) => s.id === 'huggingface')));
 
 const html = await (await fetch(`${base}/`)).text();
 check('首页 HTML 正常', html.includes('AI 新闻聚合') && html.includes('app.js'));
