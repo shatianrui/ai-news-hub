@@ -208,7 +208,15 @@ export async function fetchSource(source, fallbackISO) {
   return { source, items, status: 'ok', count: items.length };
 }
 
-/** 并发抓取全部源（限制并发数，单源失败不影响其他源） */
+/** 单源硬超时，保证任何情况下单个源都不会卡死整体抓取 */
+function withHardTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`抓取超时（${label}，${ms / 1000}s）`)), ms).unref?.()),
+  ]);
+}
+
+/** 并发抓取全部源（限制并发数，单源失败/超时不影响其他源） */
 export async function fetchAll(sources) {
   const results = [];
   const queue = [...sources];
@@ -219,7 +227,7 @@ export async function fetchAll(sources) {
         const source = queue.shift();
         const fallbackISO = new Date().toISOString();
         try {
-          const r = await fetchSource(source, fallbackISO);
+          const r = await withHardTimeout(fetchSource(source, fallbackISO), 25000, source.id);
           results.push({ ...r, error: null });
         } catch (e) {
           results.push({
