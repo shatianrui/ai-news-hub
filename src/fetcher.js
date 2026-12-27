@@ -41,19 +41,24 @@ export function truncate(s, n) {
 }
 
 /** 单条新闻保留的站内全文上限（字符数），避免 data 文件过大 */
-export const MAX_CONTENT_CHARS = 60000;
+export const MAX_CONTENT_CHARS = 100000;
 
 /**
  * 清洗文章正文 HTML，防止 XSS：
  * 移除危险标签、on* 事件属性、javascript:/data:text/html 协议的链接。
+ * 超长时在最后一个完整段落处截断，避免切断标签中间。
  */
 export function sanitizeContentHtml(html = '') {
-  return String(html)
+  let s = String(html)
     .replace(/<(script|style|iframe|object|embed|form|link|meta|base|svg|math)[\s\S]*?<\/\1\s*>/gi, ' ')
     .replace(/<(script|style|iframe|object|embed|form|link|meta|base|svg|math)[^>]*\/?>/gi, ' ')
     .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, ' ')
-    .replace(/(href|src|xlink:href)\s*=\s*(["']?)\s*(?:javascript|vbscript|data:text\/html)[^"'\s>]*/gi, '$1=$2#')
-    .slice(0, MAX_CONTENT_CHARS);
+    .replace(/(href|src|xlink:href)\s*=\s*(["']?)\s*(?:javascript|vbscript|data:text\/html)[^"'\s>]*/gi, '$1=$2#');
+  if (s.length > MAX_CONTENT_CHARS) {
+    const cut = s.lastIndexOf('</p>', MAX_CONTENT_CHARS);
+    s = cut > MAX_CONTENT_CHARS * 0.5 ? s.slice(0, cut + 4) : s.slice(0, MAX_CONTENT_CHARS);
+  }
+  return s;
 }
 
 /** 从 RSS 各种扩展字段里尽量找一张配图 */
@@ -184,6 +189,39 @@ async function fetchRaw(url) {
   return res.text();
 }
 
+/** 每个源最多补抓原文页的条数，避免拖慢整体抓取 */
+const MAX_ARTICLE_FETCH_PER_SOURCE = 8;
+/** 单篇原文页抓取超时 */
+const ARTICLE_FETCH_TIMEOUT = 8000;
+
+/** 抓取原文页面 HTML */
+async function fetchArticlePage(url) {
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent': 'AI-News-Hub/1.0 (personal RSS aggregator; contact: local-user)',
+      'Accept': 'text/html, application/xhtml+xml;q=0.9, */*',
+    },
+    signal: AbortSignal.timeout(ARTICLE_FETCH_TIMEOUT),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
+}
+
+/** 从原文页面中启发式提取正文容器 HTML */
+export function extractMainHtml(html) {
+  const patterns = [
+    /<article[\s\S]*?<\/article>/i,
+    /<div[^>]+class=["'][^"']*(?:article-content|post-content|entry-content|content-body|post-body|article-body|story-body|article__content|post__content|main-content)[^"']*["'][^>]*>[\s\S]*?<\/div>/i,
+    /<main[\s\S]*?<\/main>/i,
+    /<body[\s\S]*?<\/body>/i,
+  ];
+  for (const re of patterns) {
+    const m = String(html).match(re);
+    if (m && stripHtml(m[0]).length > 300) return m[0];
+  }
+  return '';
+}
+
 /** 抓取并规范化单个源：严格解析 → 清洗后解析 → 宽松解析，失败时抛错由调用方捕获 */
 export async function fetchSource(source, fallbackISO) {
   let rawItems;
@@ -224,6 +262,20 @@ export async function fetchSource(source, fallbackISO) {
     .filter((it) => it.title && it.title !== '(无标题)')
     // 每个源最多取最新 40 条，避免单个源（如带完整档案的 feed）刷屏
     .slice(0, 40);
+  // RSS 未提供全文（或全文被截断）的条目，尝试抓取原文页面补全正文
+  const needFetch = items
+    .filter((it) => !it.hasContent || it.content.length >= MAX_CONTENT_CHARS - 200)
+    .slice(0, MAX_ARTICLE_FETCH_PER_SOURCE);
+  await Promise.all(needFetch.map(async (it) => {
+    try {
+      const html = await withHardTimeout(fetchArticlePage(it.link), ARTICLE_FETCH_TIMEOUT + 2000, it.id);
+      const main = sanitizeContentHtml(extractMainHtml(html));
+      if (stripHtml(main).length > stripHtml(it.content).length + 100) {
+        it.content = main;
+        it.hasContent = stripHtml(main).length > 280;
+      }
+    } catch { /* 原文页抓取失败则保留 RSS 摘要 */ }
+  }));
   return { source, items, status: 'ok', count: items.length };
 }
 
