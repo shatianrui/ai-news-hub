@@ -40,6 +40,22 @@ export function truncate(s, n) {
   return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
 }
 
+/** 单条新闻保留的站内全文上限（字符数），避免 data 文件过大 */
+export const MAX_CONTENT_CHARS = 60000;
+
+/**
+ * 清洗文章正文 HTML，防止 XSS：
+ * 移除危险标签、on* 事件属性、javascript:/data:text/html 协议的链接。
+ */
+export function sanitizeContentHtml(html = '') {
+  return String(html)
+    .replace(/<(script|style|iframe|object|embed|form|link|meta|base|svg|math)[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<(script|style|iframe|object|embed|form|link|meta|base|svg|math)[^>]*\/?>/gi, ' ')
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, ' ')
+    .replace(/(href|src|xlink:href)\s*=\s*(["']?)\s*(?:javascript|vbscript|data:text\/html)[^"'\s>]*/gi, '$1=$2#')
+    .slice(0, MAX_CONTENT_CHARS);
+}
+
 /** 从 RSS 各种扩展字段里尽量找一张配图 */
 function pickImage(item) {
   const enc = item.enclosure;
@@ -189,6 +205,7 @@ export async function fetchSource(source, fallbackISO) {
       const link = String(it.link || '').trim();
       const contentHtml = it['content:encoded'] || it.content || it.summary || it.description || '';
       const summary = truncate(stripHtml(contentHtml), 280);
+      const content = sanitizeContentHtml(contentHtml);
       return {
         id: hashId(link || title),
         title: title || '(无标题)',
@@ -198,6 +215,8 @@ export async function fetchSource(source, fallbackISO) {
         lang: source.lang,
         publishedAt: parseDate(it, fallbackISO),
         summary,
+        content,
+        hasContent: stripHtml(content).length > 280,
         image: pickImage(it),
         tags: tagItem(title, summary),
       };

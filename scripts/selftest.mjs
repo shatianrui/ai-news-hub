@@ -16,7 +16,9 @@ check('全部源状态 ok', meta.sources.every((s) => s.status === 'ok'), `${met
 const news = await (await fetch(`${base}/api/news?limit=10`)).json();
 check('news 返回条目', news.items.length > 0, `items=${news.items.length}`);
 const it = news.items[0];
-check('条目字段完整', ['id', 'title', 'link', 'source', 'sourceName', 'lang', 'publishedAt', 'summary', 'tags'].every((k) => k in it), Object.keys(it).join(','));
+check('条目字段完整', ['id', 'title', 'link', 'source', 'sourceName', 'lang', 'publishedAt', 'summary', 'tags', 'content', 'hasContent'].every((k) => k in it), Object.keys(it).join(','));
+check('至少部分条目带站内全文', news.items.some((x) => typeof x.content === 'string' && x.content.length > 0), `带全文 ${news.items.filter((x) => x.hasContent).length}/${news.items.length}`);
+check('全文已做 XSS 清洗', news.items.every((x) => !/<script[\s>]|<[^>]*\son\w+\s*=|<[^>]*\s(href|src)\s*=\s*["']?\s*(javascript|vbscript|data:text\/html)/i.test(x.content || '')), '');
 check('按时间倒序', news.items.every((a, i, arr) => i === 0 || new Date(arr[i - 1].publishedAt) >= new Date(a.publishedAt)));
 check('tags 为数组', Array.isArray(it.tags), JSON.stringify(it.tags));
 

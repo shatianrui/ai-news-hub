@@ -50,9 +50,31 @@
   </main>
 
   <footer class="wrap footer">
-    <p>📰 内容来自各媒体官方公开的 RSS 订阅源，版权归原作者及媒体所有，本站仅作聚合展示，点击卡片可跳转原文阅读。</p>
+    <p>📰 内容来自各媒体官方公开的 RSS 订阅源，版权归原作者及媒体所有，本站仅作聚合展示。点击卡片可在站内阅读全文，也可前往原文页面阅读。</p>
     <p id="sourceList" class="source-list"></p>
   </footer>
+
+  <div id="reader" class="reader hidden" role="dialog" aria-modal="true" aria-label="文章阅读">
+    <div class="reader-backdrop" data-close></div>
+    <article class="reader-panel">
+      <header class="reader-head">
+        <div class="reader-meta">
+          <span class="badge" id="readerSource"></span>
+          <span class="badge lang-en" id="readerLang"></span>
+          <span id="readerTime" class="reader-time"></span>
+        </div>
+        <button id="readerClose" class="icon-btn" title="关闭 (Esc)">✕</button>
+      </header>
+      <div class="reader-scroll">
+        <h2 class="reader-title" id="readerTitle"></h2>
+        <div class="reader-tags" id="readerTags"></div>
+        <div class="reader-content" id="readerContent"></div>
+        <div class="reader-foot">
+          <a id="readerLink" class="btn" target="_blank" rel="noopener noreferrer">阅读原文 ↗</a>
+        </div>
+      </div>
+    </article>
+  </div>
 
   <script src="app.js" defer></script>
 </body>
