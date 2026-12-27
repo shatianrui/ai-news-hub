@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_FILE, MAX_ITEMS } from './config.js';
+import { DATA_FILE, MAX_ITEMS, PER_SOURCE_ITEMS } from './config.js';
+import { mergeItems } from './merge.js';
 
 let items = [];            // 全部新闻（按时间倒序）
 let updatedAt = null;      // 最近一次成功抓取时间
@@ -28,14 +29,9 @@ export function load() {
   }
 }
 
-/** 合并新抓取的新闻：按 id 去重，保留最新版本，整体按时间倒序并截断 */
+/** 合并新抓取的新闻：按 id 去重，每源保留最新若干条，整体按时间倒序并截断 */
 export function merge(newItems) {
-  const byId = new Map(items.map((it) => [it.id, it]));
-  for (const it of newItems) {
-    const old = byId.get(it.id);
-    if (!old || new Date(it.publishedAt) >= new Date(old.publishedAt)) byId.set(it.id, it);
-  }
-  items = [...byId.values()].sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt)).slice(0, MAX_ITEMS);
+  items = mergeItems(items, newItems, { maxItems: MAX_ITEMS, perSource: PER_SOURCE_ITEMS });
   updatedAt = new Date().toISOString();
   save();
 }

@@ -5,7 +5,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const PORT = Number(process.env.PORT || 3000);
 export const REFRESH_MINUTES = Number(process.env.REFRESH_MINUTES || 15);
-export const MAX_ITEMS = Number(process.env.MAX_ITEMS || 500);
+export const MAX_ITEMS = Number(process.env.MAX_ITEMS || 1500);
+export const PER_SOURCE_ITEMS = Number(process.env.PER_SOURCE_ITEMS || 60);
 export const DATA_FILE = path.join(__dirname, '..', 'data', 'cache.json');
 
 /**

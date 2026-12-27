@@ -6,8 +6,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SOURCES, MAX_ITEMS } from '../src/config.js';
+import { SOURCES, MAX_ITEMS, PER_SOURCE_ITEMS } from '../src/config.js';
 import { fetchAll } from '../src/fetcher.js';
+import { mergeItems } from '../src/merge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, '..', 'data');
@@ -27,18 +28,9 @@ async function main() {
   const existing = loadExistingItems();
   const results = await fetchAll(SOURCES);
 
-  const byId = new Map(existing.map((it) => [it.id, it]));
-  let added = 0;
-  for (const r of results) {
-    for (const it of r.items) {
-      const old = byId.get(it.id);
-      if (!old) added++;
-      if (!old || new Date(it.publishedAt) >= new Date(old.publishedAt)) byId.set(it.id, it);
-    }
-  }
-  const items = [...byId.values()]
-    .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt))
-    .slice(0, MAX_ITEMS);
+  const incoming = results.flatMap((r) => r.items);
+  const added = incoming.filter((it) => !existing.some((e) => e.id === it.id)).length;
+  const items = mergeItems(existing, incoming, { maxItems: MAX_ITEMS, perSource: PER_SOURCE_ITEMS });
   const updatedAt = new Date().toISOString();
   const sources = results.map((r) => ({
     id: r.source.id,

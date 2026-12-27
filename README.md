@@ -58,7 +58,8 @@ npm test    # 默认检查 http://localhost:3000，可用 node scripts/selftest.
 | --- | --- | --- |
 | `PORT` | `3000` | 服务端口 |
 | `REFRESH_MINUTES` | `15` | 自动抓取间隔（分钟） |
-| `MAX_ITEMS` | `500` | 内存/缓存中保留的最大新闻数 |
+| `MAX_ITEMS` | `1500` | 保留的最大新闻总数 |
+| `PER_SOURCE_ITEMS` | `60` | 每个来源最多保留的新闻数（防止慢更新源被刷屏源挤出） |
 
 ## API
 
