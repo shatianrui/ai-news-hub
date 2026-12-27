@@ -1,0 +1,19 @@
+{
+  "name": "ai-news-hub",
+  "version": "1.0.0",
+  "description": "全球 AI 新闻聚合网站 —— 基于公开 RSS 自动抓取全球 AI 资讯",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "build:data": "node scripts/build-static.mjs",
+    "test": "node scripts/selftest.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.3.0",
+    "fast-xml-parser": "^5.12.2",
+    "rss-parser": "^3.13.0"
+  }
+}

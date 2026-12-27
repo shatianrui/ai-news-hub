@@ -1,0 +1,36 @@
+name: Fetch AI news
+
+on:
+  schedule:
+    - cron: '*/15 * * * *' # 每 15 分钟抓取一次
+  workflow_dispatch: # 支持手动触发
+
+permissions:
+  contents: write # 允许把抓取结果提交回仓库
+
+concurrency:
+  group: fetch-news
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/build-static.mjs
+      - name: Commit updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/news.json data/meta.json
+          if git diff --cached --quiet; then
+            echo "数据无变化，跳过提交"
+          else
+            git commit -m "chore: update AI news data"
+            git push
+          fi
