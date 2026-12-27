@@ -119,7 +119,6 @@ function cardHTML(it) {
   const img = it.image
     ? `<img class="card-img" loading="lazy" src="${esc(it.image)}" alt="" onerror="this.style.display='none'">`
     : '';
-  const readLabel = it.hasContent ? '站内阅读 →' : '阅读原文 →';
   return `<article class="card" data-id="${esc(it.id)}" tabindex="0">
     ${img}
     <div class="card-body">
@@ -128,11 +127,11 @@ function cardHTML(it) {
         <span class="badge lang-en">${it.lang === 'zh' ? '中文' : 'EN'}</span>
         <span>${esc(timeAgo(it.publishedAt))}</span>
       </div>
-      <h3 class="card-title"><a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer" data-open="${esc(it.id)}">${esc(it.title)}</a></h3>
+      <h3 class="card-title"><a href="${esc(it.link)}" data-open="${esc(it.id)}">${esc(it.title)}</a></h3>
       ${it.summary ? `<p class="card-summary">${esc(it.summary)}</p>` : ''}
       <div class="card-foot">
         <div class="card-tags">${tags}</div>
-        <a class="read-more" href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">${readLabel}</a>
+        <button class="read-more" data-open="${esc(it.id)}">${it.hasContent ? '阅读全文 →' : '站内阅读 →'}</button>
       </div>
     </div>
   </article>`;
@@ -174,8 +173,7 @@ function openReader(id) {
   $('#readerTags').innerHTML = (it.tags || []).map((t) => `<span class="mini-tag">${esc(t)}</span>`).join('');
   $('#readerContent').innerHTML = it.content
     ? sanitizeHtml(it.content)
-    : `<p>${esc(it.summary || '该来源未提供全文，请前往原文阅读。')}</p>`;
-  $('#readerLink').href = it.link;
+    : `<p>${esc(it.summary || '该来源未提供内容。')}</p><p class="reader-note">该来源的订阅源未包含全文，以上为完整摘要。</p>`;
   $('#reader').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
   $('.reader-scroll').scrollTop = 0;
@@ -218,28 +216,19 @@ $('#loadMore').addEventListener('click', () => {
   state.shown += PAGE_SIZE;
   renderCards();
 });
-// 点击卡片（标题或卡片空白处）：有全文则站内打开阅读器；否则跳转原文
+// 点击卡片（标题 / 按钮 / 空白处）：一律在站内打开阅读器，不跳转原站
 $('#grid').addEventListener('click', (e) => {
   const card = e.target.closest('.card');
   if (!card) return;
-  if (e.target.closest('.read-more')) return; // “阅读原文”保持新标签页打开
-  const id = e.target.closest('[data-open]')?.dataset.open || card.dataset.id;
-  const it = state.all.find((x) => x.id === id);
-  if (!it) return;
-  if (it.hasContent) {
-    e.preventDefault();
-    openReader(id);
-  }
+  e.preventDefault();
+  openReader(card.dataset.id);
 });
 $('#grid').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   const card = e.target.closest('.card');
   if (!card) return;
-  const it = state.all.find((x) => x.id === card.dataset.id);
-  if (it?.hasContent) {
-    e.preventDefault();
-    openReader(it.id);
-  }
+  e.preventDefault();
+  openReader(card.dataset.id);
 });
 $('#readerClose').addEventListener('click', closeReader);
 $('#reader').addEventListener('click', (e) => { if (e.target.dataset.close !== undefined) closeReader(); });
