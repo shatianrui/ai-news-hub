@@ -60,7 +60,12 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  console.error('[build-static] 失败:', e);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    // 个别源的残留连接可能阻止事件循环退出，抓取完成后主动退出
+    process.exit(0);
+  })
+  .catch((e) => {
+    console.error('[build-static] 失败:', e);
+    process.exit(1);
+  });
