@@ -119,7 +119,8 @@ function cardHTML(it) {
   const img = it.image
     ? `<img class="card-img" loading="lazy" src="${esc(it.image)}" alt="" onerror="this.style.display='none'">`
     : '';
-  return `<article class="card">
+  const readLabel = it.hasContent ? '站内阅读 →' : '阅读原文 →';
+  return `<article class="card" data-id="${esc(it.id)}" tabindex="0">
     ${img}
     <div class="card-body">
       <div class="card-meta">
@@ -127,11 +128,11 @@ function cardHTML(it) {
         <span class="badge lang-en">${it.lang === 'zh' ? '中文' : 'EN'}</span>
         <span>${esc(timeAgo(it.publishedAt))}</span>
       </div>
-      <h3 class="card-title"><a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a></h3>
+      <h3 class="card-title"><a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer" data-open="${esc(it.id)}">${esc(it.title)}</a></h3>
       ${it.summary ? `<p class="card-summary">${esc(it.summary)}</p>` : ''}
       <div class="card-foot">
         <div class="card-tags">${tags}</div>
-        <a class="read-more" href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">阅读原文 →</a>
+        <a class="read-more" href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">${readLabel}</a>
       </div>
     </div>
   </article>`;
@@ -144,6 +145,45 @@ function renderCards() {
     ? visible.map(cardHTML).join('')
     : '<div class="empty">没有匹配的新闻，换个关键词或筛选条件试试 🤔</div>';
   $('#loadMore').classList.toggle('hidden', state.shown >= state.items.length);
+}
+
+// —— 站内阅读器 ——
+/** 前端二次清洗：抓取端已清洗，这里再用 DOM 移除危险节点/属性，确保渲染安全 */
+function sanitizeHtml(html) {
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  doc.querySelectorAll('script,style,iframe,object,embed,form,link,meta,base,svg,math').forEach((el) => el.remove());
+  doc.querySelectorAll('*').forEach((el) => {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      const val = String(attr.value).trim().toLowerCase().replace(/\s/g, '');
+      if (name.startsWith('on') || val.startsWith('javascript:') || val.startsWith('vbscript:') || val.startsWith('data:text/html')) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return doc.body.innerHTML;
+}
+
+function openReader(id) {
+  const it = state.all.find((x) => x.id === id);
+  if (!it) return;
+  $('#readerSource').textContent = it.sourceName;
+  $('#readerLang').textContent = it.lang === 'zh' ? '中文' : 'EN';
+  $('#readerTime').textContent = timeAgo(it.publishedAt);
+  $('#readerTitle').textContent = it.title;
+  $('#readerTags').innerHTML = (it.tags || []).map((t) => `<span class="mini-tag">${esc(t)}</span>`).join('');
+  $('#readerContent').innerHTML = it.content
+    ? sanitizeHtml(it.content)
+    : `<p>${esc(it.summary || '该来源未提供全文，请前往原文阅读。')}</p>`;
+  $('#readerLink').href = it.link;
+  $('#reader').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  $('.reader-scroll').scrollTop = 0;
+}
+
+function closeReader() {
+  $('#reader').classList.add('hidden');
+  document.body.style.overflow = '';
 }
 
 function renderFooter() {
@@ -178,6 +218,32 @@ $('#loadMore').addEventListener('click', () => {
   state.shown += PAGE_SIZE;
   renderCards();
 });
+// 点击卡片（标题或卡片空白处）：有全文则站内打开阅读器；否则跳转原文
+$('#grid').addEventListener('click', (e) => {
+  const card = e.target.closest('.card');
+  if (!card) return;
+  if (e.target.closest('.read-more')) return; // “阅读原文”保持新标签页打开
+  const id = e.target.closest('[data-open]')?.dataset.open || card.dataset.id;
+  const it = state.all.find((x) => x.id === id);
+  if (!it) return;
+  if (it.hasContent) {
+    e.preventDefault();
+    openReader(id);
+  }
+});
+$('#grid').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const card = e.target.closest('.card');
+  if (!card) return;
+  const it = state.all.find((x) => x.id === card.dataset.id);
+  if (it?.hasContent) {
+    e.preventDefault();
+    openReader(it.id);
+  }
+});
+$('#readerClose').addEventListener('click', closeReader);
+$('#reader').addEventListener('click', (e) => { if (e.target.dataset.close !== undefined) closeReader(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeReader(); });
 $('#refreshBtn').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   btn.disabled = true;
